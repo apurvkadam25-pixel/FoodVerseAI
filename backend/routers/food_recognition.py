@@ -36,6 +36,9 @@ class FoodAnalysisResponse(BaseModel):
     ingredients: List[str] = []
     nutrition: NutritionInfo = NutritionInfo()
     notes: str = ""
+    health_score: int = 0
+    health_rating: str = "Moderate" 
+    health_summary: str = ""        
 
 
 def preprocess_image(img_path: str) -> str:
@@ -89,6 +92,39 @@ def analyze_with_groq(img_path: Optional[str], context: str) -> dict:
         }
 
 
+def calculate_health_score(nutrition: dict) -> dict:
+    calories = float(nutrition.get("calories") or 0)
+    protein = float(nutrition.get("protein") or 0)
+    fat = float(nutrition.get("fat") or 0)
+    fiber = float(nutrition.get("fiber") or 0)
+    sugar = float(nutrition.get("sugar") or 0)
+
+    score = 70.0
+    score += min(fiber * 2.5, 15.0)
+    score += min(protein * 0.8, 15.0)
+    score -= min(sugar * 0.7, 20.0)
+    score -= min(fat * 0.6, 15.0)
+    if calories > 600:
+        score -= min((calories - 600) * 0.03, 15.0)
+
+    final_score = max(0, min(100, round(score)))
+
+    if final_score >= 75:
+        rating = "Healthy"
+        summary = "Good balance of nutrients and fiber."
+    elif final_score >= 50:
+        rating = "Moderate"
+        summary = "Okay in moderation; watch sugar, fat, or portion size."
+    else:
+        rating = "Indulgent"
+        summary = "High in sugar, fat, or calories; eat occasionally."
+
+    return {
+        "health_score": final_score,
+        "health_rating": rating,
+        "health_summary": summary,
+    }
+
 @router.post("/analyze", response_model=FoodAnalysisResponse)
 async def analyze(
     file: Optional[UploadFile] = File(None),
@@ -109,6 +145,11 @@ async def analyze(
             raise HTTPException(status_code=400, detail="No input provided")
 
         data = analyze_with_groq(img_path, full_context)
+        nutrition_data = data.get("nutrition") or {}
+        health_info = calculate_health_score(nutrition_data)
+        data["health_score"] = health_info["health_score"]
+        data["health_rating"] = health_info["health_rating"]
+        data["health_summary"] = health_info["health_summary"]
         return FoodAnalysisResponse(**data)
     except HTTPException:
         raise
