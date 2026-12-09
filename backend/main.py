@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from routers.food_recognition import router as food_recognition_router
+from routers.freshness import router as freshness_router
 
 app = FastAPI(title="Food Verse AI")
 
@@ -13,6 +14,7 @@ app.add_middleware(
 )
 
 app.include_router(food_recognition_router)
+app.include_router(freshness_router)
 
 
 @app.get("/")
