@@ -57,3 +57,29 @@ def evaluate_kitchen_hygiene(payload: KitchenCheckRequest):
         "issues_found": issues,
         "recommended_actions": actions,
     }
+class CookingGuidanceRequest(BaseModel):
+    ingredients: list[str] = ["tomato", "onion", "paneer"]
+    style: str = "quick & healthy"
+    minutes_available: int = 20
+
+
+@router.post("/cooking-guidance")
+def generate_cooking_guidance(payload: CookingGuidanceRequest):
+    clean_items = [item.strip() for item in payload.ingredients if item.strip()]
+    joined_items = ", ".join(clean_items) if clean_items else "available ingredients"
+
+    recipe_title = f"{payload.style.title()} {clean_items[0].title() if clean_items else 'Kitchen'} Skillet"
+
+    steps = [
+        f"Prep and wash {joined_items} cleanly before turning on the stove.",
+        f"Keep heat at medium and cook for about {max(5, payload.minutes_available // 2)} minutes while stirring occasionally.",
+        "Season lightly, check that ingredients are cooked evenly, and serve warm.",
+    ]
+
+    return {
+        "recipe_title": recipe_title,
+        "ingredients_used": clean_items,
+        "estimated_minutes": payload.minutes_available,
+        "cooking_steps": steps,
+        "safety_tip": "Avoid leaving hot burners unattended and cool leftovers before refrigerating.",
+    }
